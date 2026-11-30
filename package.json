@@ -1,0 +1,11 @@
+{
+  "name": "yrammus",
+  "version": "1.0.0",
+  "description": "不摘要：把一段中文扩写到指定比例，不增加任何信息，并且可以一字不差地还原。",
+  "main": "src/yrammus.js",
+  "bin": { "yrammus": "cli.js" },
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "files": ["src", "cli.js", "index.html", "README.md", "README_EN.md", "LICENSE"]
+}

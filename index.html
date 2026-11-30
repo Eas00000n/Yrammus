@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="不摘要 · Yrammus：把一段中文扩写到指定比例，不增加任何信息，并且可以一字不差地还原。">
+<title>不摘要 · Yrammus</title>
+<style>
+:root {
+  --paper: #f4efe2;
+  --sheet: #fbf8f0;
+  --ink: #1f1c17;
+  --ink-2: #4a453b;
+  --muted: #7a7366;
+  --rule: #e3d9c4;
+  --grid: rgba(184, 56, 42, .13);
+  --accent: #b8382a;
+  --accent-ink: #fff8f0;
+  --accent-soft: rgba(184, 56, 42, .08);
+  --ok: #2f6b3a;
+  --warn: #9a5b00;
+  --k-word: #b8382a;
+  --k-idiom: #7046a8;
+  --k-abbr: #1f6a8a;
+  --k-num: #8a6a12;
+  --shadow: 0 1px 0 rgba(60, 40, 10, .06), 0 10px 30px -18px rgba(60, 40, 10, .35);
+  --serif: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Source Han Serif", "SimSun", serif;
+  --sans: -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #15130f;
+    --sheet: #1d1a15;
+    --ink: #ece5d3;
+    --ink-2: #cbc2ad;
+    --muted: #958c79;
+    --rule: #39332a;
+    --grid: rgba(232, 118, 96, .10);
+    --accent: #e3735f;
+    --accent-ink: #1a0f0b;
+    --accent-soft: rgba(227, 115, 95, .12);
+    --ok: #7fc28b;
+    --warn: #e0a84a;
+    --k-word: #e3735f;
+    --k-idiom: #b496e6;
+    --k-abbr: #6fb7d4;
+    --k-num: #d8b44f;
+    --shadow: 0 1px 0 rgba(0, 0, 0, .3), 0 12px 30px -18px rgba(0, 0, 0, .8);
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+/* ── 页眉 ───────────────────────────── */
+header.top { padding: 40px 0 26px; border-bottom: 1px solid var(--rule); }
+.brand { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.seal {
+  flex: none;
+  width: 74px; height: 74px;
+  border: 3px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 23px;
+  line-height: 1.05;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  transform: rotate(-4deg);
+  letter-spacing: .02em;
+  box-shadow: inset 0 0 0 2px var(--sheet), inset 0 0 0 3px var(--accent);
+}
+.seal span { display: block; }
+.brand h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.1;
+}
+.brand h1 small {
+  font-family: var(--mono);
+  font-size: .42em;
+  letter-spacing: .12em;
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: .6em;
+  white-space: nowrap;
+}
+.tagline { margin: 6px 0 0; color: var(--ink-2); font-size: 16px; max-width: 46em; }
+.tagline b { color: var(--ink); font-weight: 600; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
+.facts li::before { content: "·"; color: var(--accent); margin-right: 8px; font-weight: 700; }
+
+/* ── 控制栏 ─────────────────────────── */
+.controls {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px;
+  padding: 20px 0;
+}
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field > label, .field > .lbl { font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+.num-in {
+  display: flex; align-items: baseline; gap: 4px;
+  border-bottom: 2px solid var(--ink);
+  padding: 0 2px 2px;
+}
+.num-in input {
+  width: 4.2em; border: 0; background: transparent; color: var(--ink);
+  font-family: var(--mono); font-size: 26px; font-weight: 600; padding: 0; outline: none;
+  -moz-appearance: textfield;
+}
+.num-in input::-webkit-inner-spin-button, .num-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.num-in input:disabled { color: var(--muted); }
+.num-in .unit { font-family: var(--mono); color: var(--muted); font-size: 14px; }
+.num-in.small input { font-size: 18px; width: 3.6em; }
+.num-in:focus-within { border-color: var(--accent); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font: 500 13px var(--mono);
+  border: 1px solid var(--rule); background: var(--sheet); color: var(--ink-2);
+  border-radius: 999px; padding: 4px 10px; cursor: pointer;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; padding-bottom: 6px; user-select: none; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.spacer { flex: 1 1 auto; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+button.btn {
+  font: 600 15px var(--sans);
+  border-radius: 4px;
+  padding: 10px 18px;
+  cursor: pointer;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  letter-spacing: .04em;
+}
+button.btn:hover { background: var(--ink); color: var(--sheet); }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.btn.primary:hover { filter: brightness(1.08); background: var(--accent); color: var(--accent-ink); }
+button.btn.ghost { border-color: var(--rule); color: var(--ink-2); font-weight: 500; }
+button.btn.ghost:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
+button.btn.sm { padding: 5px 11px; font-size: 13px; }
+button:focus-visible, .chip:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── 稿纸 ───────────────────────────── */
+.desk { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+  min-width: 0;
+}
+.sheet-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--grid);
+}
+.sheet-title { font-family: var(--serif); font-weight: 700; font-size: 17px; letter-spacing: .12em; }
+.sheet-title .en { font: 400 11px var(--mono); color: var(--muted); letter-spacing: .1em; margin-left: 8px; }
+.sheet-meta { display: flex; align-items: center; gap: 10px; font: 12px var(--mono); color: var(--muted); }
+.page {
+  --lh: 2.1;
+  position: relative;
+  flex: 1;
+  margin: 0;
+  padding: 14px 18px 18px;
+  min-height: 340px;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: var(--lh);
+  color: var(--ink);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--lh) * 1em - 1px), var(--grid) calc(var(--lh) * 1em - 1px), var(--grid) calc(var(--lh) * 1em));
+  background-position: 0 14px;
+  background-attachment: local;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+textarea.page {
+  width: 100%;
+  border: 0;
+  background-color: transparent;
+  color: var(--ink);
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  resize: vertical;
+  outline: none;
+  display: block;
+}
+textarea.page::placeholder { color: var(--muted); }
+.output { max-height: 640px; overflow: auto; }
+.output:empty::before {
+  content: attr(data-empty);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+.sheet-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  border-top: 1px solid var(--grid);
+  padding: 8px 16px;
+  font: 12px var(--mono); color: var(--muted);
+}
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-family: var(--sans); }
+.legend i { display: inline-block; width: 14px; height: 0; border-bottom: 2px solid currentColor; vertical-align: middle; margin-right: 4px; }
+
+/* 替换高亮 */
+.rep {
+  --k: var(--k-word);
+  background: color-mix(in srgb, var(--k) 9%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--k) 70%, transparent);
+  border-radius: 2px;
+  cursor: help;
+  position: relative;
+  outline: none;
+}
+.rep.k-idiom { --k: var(--k-idiom); }
+.rep.k-abbr { --k: var(--k-abbr); }
+.rep.k-num { --k: var(--k-num); }
+.rep.esc { outline: 1px dashed var(--k); outline-offset: 1px; }
+.rep:hover, .rep:focus { background: color-mix(in srgb, var(--k) 22%, transparent); }
+.tip {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--sheet);
+  font: 13px/1.45 var(--sans);
+  padding: 7px 10px;
+  border-radius: 4px;
+  max-width: min(360px, calc(100vw - 32px));
+  box-shadow: 0 8px 24px -8px rgba(0,0,0,.5);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .12s, transform .12s;
+}
+.tip.on { opacity: 1; transform: none; }
+.tip b { font-family: var(--serif); font-size: 16px; }
+.tip .k { font: 11px var(--mono); opacity: .7; margin-left: 6px; letter-spacing: .06em; }
+
+/* ── 统计 ───────────────────────────── */
+.ledger {
+  margin: 22px 0 0;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: var(--shadow);
+}
+.ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.cell { padding: 12px 14px 14px; border-right: 1px solid var(--grid); min-width: 0; }
+.cell:last-child { border-right: 0; }
+.cell .k { font-size: 12px; color: var(--muted); letter-spacing: .06em; white-space: nowrap; }
+.cell .v { font: 600 22px/1.25 var(--mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .v.accent { color: var(--accent); }
+.cell .v.ok { color: var(--ok); }
+.cell .v.bad { color: var(--accent); }
+.cell .s { font-size: 11.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scale { border-top: 1px solid var(--grid); padding: 12px 16px 14px; }
+.scale-bar { position: relative; height: 26px; margin: 2px 0 4px; }
+.scale-track { position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--rule); }
+.scale-range { position: absolute; top: 9px; height: 8px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 2px; }
+.scale-target { position: absolute; top: 2px; width: 2px; height: 22px; background: var(--ink); }
+.scale-actual { position: absolute; top: 7px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--sheet); }
+.scale-labels { display: flex; justify-content: space-between; font: 11.5px var(--mono); color: var(--muted); gap: 10px; flex-wrap: wrap; }
+.scale-labels b { color: var(--ink); font-weight: 600; }
+.notice {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 14px;
+  border-radius: 0 3px 3px 0;
+}
+.notice.info { border-left-color: var(--k-abbr); background: color-mix(in srgb, var(--k-abbr) 10%, transparent); }
+.notice[hidden] { display: none; }
+
+/* ── 还原 ───────────────────────────── */
+section.block { margin: 46px 0 0; }
+.block-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.block-head h2 { margin: 0; font-family: var(--serif); font-size: 24px; letter-spacing: .1em; }
+.block-head p { margin: 0; color: var(--muted); font-size: 14px; }
+.restore-desk .page { min-height: 200px; }
+
+/* ── 规则 ───────────────────────────── */
+.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 2px solid var(--ink); }
+.rule { padding: 16px 18px 18px 0; border-right: 1px solid var(--rule); margin-right: 18px; }
+.rule:last-child { border-right: 0; margin-right: 0; }
+.rule .no { font: 600 12px var(--mono); color: var(--accent); letter-spacing: .1em; }
+.rule h3 { margin: 4px 0 6px; font-family: var(--serif); font-size: 18px; }
+.rule p { margin: 0; color: var(--ink-2); font-size: 14px; }
+table.kinds { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+table.kinds th, table.kinds td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.kinds th { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .06em; }
+table.kinds td:first-child { white-space: nowrap; font-weight: 600; }
+table.kinds .eg { font-family: var(--serif); }
+table.kinds .eg em { font-style: normal; color: var(--muted); padding: 0 4px; }
+.lookup { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.lookup input {
+  font: 16px var(--serif); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 3px;
+  background: var(--sheet); color: var(--ink); width: 12em;
+}
+.lookup-out { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+.lookup-out ol { margin: 6px 0 0; padding-left: 1.6em; font-family: var(--serif); font-size: 15px; }
+.lookup-out li span { font: 11px var(--mono); color: var(--muted); margin-left: 8px; }
+
+footer { margin: 56px 0 0; padding: 22px 0 40px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13px; }
+footer a { color: inherit; }
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+  background: var(--ink); color: var(--sheet); padding: 8px 16px; border-radius: 4px; font-size: 14px;
+  opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; z-index: 30;
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 960px) {
+  .ledger-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cell:nth-child(4n) { border-right: 0; }
+  .cell:nth-child(-n+4) { border-bottom: 1px solid var(--grid); }
+}
+@media (max-width: 760px) {
+  .wrap { padding: 0 16px; }
+  header.top { padding: 26px 0 18px; }
+  .seal { width: 58px; height: 58px; font-size: 18px; }
+  .desk { grid-template-columns: 1fr; }
+  .page { min-height: 220px; font-size: 16px; }
+  .rules { grid-template-columns: 1fr; }
+  .rule { border-right: 0; margin-right: 0; border-bottom: 1px solid var(--rule); padding-right: 0; }
+  .ledger-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cell { border-bottom: 1px solid var(--grid); }
+  .cell:nth-child(4n) { border-right: 1px solid var(--grid); }
+  .cell:nth-child(2n) { border-right: 0; }
+  .controls { gap: 14px 18px; }
+  .spacer { display: none; }
+  .btns { width: 100%; }
+  .btns .btn { flex: 1 1 auto; }
+  table.kinds td:nth-child(3), table.kinds th:nth-child(3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .tip, .toast { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="seal" aria-hidden="true"><div><span>不摘</span><span>要</span></div></div>
+      <div>
+        <h1>不摘要<small>YRAMMUS</small></h1>
+        <p class="tagline">把一段中文扩写到你指定的比例，<b>不增加任何信息</b>，并且随时可以<b>一字不差地还原</b>。</p>
+      </div>
+    </div>
+    <ul class="facts" id="facts"></ul>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="controls" role="group" aria-label="生成设置">
+    <div class="field">
+      <label for="target">目标比例</label>
+      <div class="num-in"><input id="target" type="number" inputmode="numeric" min="100" max="100000" step="1" value="300"><span class="unit">%</span></div>
+    </div>
+    <div class="field">
+      <span class="lbl">常用</span>
+      <div class="chips" id="presets">
+        <button class="chip" type="button" data-v="150">150%</button>
+        <button class="chip" type="button" data-v="200">200%</button>
+        <button class="chip" type="button" data-v="300">300%</button>
+        <button class="chip" type="button" data-v="500">500%</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="lbl">&nbsp;</span>
+      <label class="check"><input type="checkbox" id="maximize"> 最大化</label>
+    </div>
+    <div class="field">
+      <label for="tolerance">误差容限（百分点，可空）</label>
+      <div class="num-in small"><input id="tolerance" type="number" inputmode="decimal" min="0" step="0.1" placeholder="不限"><span class="unit">±</span></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="btns">
+      <button class="btn" type="button" id="btn-plan">预估</button>
+      <button class="btn primary" type="button" id="btn-create">生成不摘要</button>
+    </div>
+  </div>
+
+  <div class="desk">
+    <section class="sheet" aria-labelledby="t-src">
+      <div class="sheet-head">
+        <div class="sheet-title" id="t-src">原文<span class="en">SOURCE</span></div>
+        <div class="sheet-meta"><span id="src-count">0 字</span><button class="btn ghost sm" type="button" id="btn-sample">换一段示例</button><button class="btn ghost sm" type="button" id="btn-clear">清空</button></div>
+      </div>
+      <textarea class="page" id="src" spellcheck="false" aria-label="原文" placeholder="在这里输入或粘贴一段中文。"></textarea>
+    </section>
+    <section class="sheet" aria-labelledby="t-out">
+      <div class="sheet-head">
+        <div class="sheet-title" id="t-out">不摘要<span class="en">YRAMMUS</span></div>
+        <div class="sheet-meta"><span id="out-count">—</span><button class="btn ghost sm" type="button" id="btn-copy" disabled>复制</button></div>
+      </div>
+      <div class="page output" id="out" tabindex="0" aria-live="polite" data-empty="点「生成不摘要」，结果出现在这里。被替换的地方会画线，鼠标移上去（手机上点一下）可以看到原词。"></div>
+      <div class="sheet-foot">
+        <div class="legend" aria-label="图例">
+          <span style="color:var(--k-word)"><i></i>释义</span>
+          <span style="color:var(--k-idiom)"><i></i>成语</span>
+          <span style="color:var(--k-abbr)"><i></i>全称</span>
+          <span style="color:var(--k-num)"><i></i>算式</span>
+        </div>
+        <button class="btn ghost sm" type="button" id="btn-send" disabled>拿去还原 ↓</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="notice" id="notice" role="alert" hidden></div>
+
+  <section class="ledger" aria-label="结果">
+    <div class="ledger-grid">
+      <div class="cell"><div class="k">原文字数</div><div class="v" id="s-in">—</div><div class="s">不计空白</div></div>
+      <div class="cell"><div class="k">产物字数</div><div class="v" id="s-out">—</div><div class="s" id="s-out-sub">&nbsp;</div></div>
+      <div class="cell"><div class="k">目标比例</div><div class="v" id="s-target">—</div><div class="s" id="s-target-sub">&nbsp;</div></div>
+      <div class="cell"><div class="k">实际比例</div><div class="v accent" id="s-ratio">—</div><div class="s" id="s-ratio-sub">&nbsp;</div></div>
+      <div class="cell"><div class="k">替换处数</div><div class="v" id="s-reps">—</div><div class="s" id="s-reps-sub">&nbsp;</div></div>
+      <div class="cell"><div class="k">打断处数</div><div class="v" id="s-esc">—</div><div class="s">原文自带展开形式时</div></div>
+      <div class="cell"><div class="k">新增信息量</div><div class="v" id="s-info">0</div><div class="s">比特</div></div>
+      <div class="cell"><div class="k">还原校验</div><div class="v" id="s-verify">—</div><div class="s" id="s-verify-sub">&nbsp;</div></div>
+    </div>
+    <div class="scale" id="scale" hidden>
+      <div class="scale-bar" aria-hidden="true">
+        <div class="scale-track"></div>
+        <div class="scale-range" id="sc-range"></div>
+        <div class="scale-target" id="sc-target"></div>
+        <div class="scale-actual" id="sc-actual"></div>
+      </div>
+      <div class="scale-labels"><span>100%</span><span>可达范围 <b id="sc-range-t">—</b> · 竖线为目标 · 圆点为实际</span><span id="sc-max">—</span></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-restore">
+    <div class="block-head">
+      <h2 id="h-restore">还原</h2>
+      <p>把不摘要粘贴进来，得到原文。还原只查同一张公开替换表，不需要任何附加信息。</p>
+    </div>
+    <div class="desk restore-desk">
+      <section class="sheet" aria-label="待还原的不摘要">
+        <div class="sheet-head">
+          <div class="sheet-title">不摘要<span class="en">INPUT</span></div>
+          <div class="sheet-meta"><span id="r-in-count">0 字</span><button class="btn sm primary" type="button" id="btn-restore">还原</button></div>
+        </div>
+        <textarea class="page" id="r-in" spellcheck="false" aria-label="待还原的不摘要" placeholder="粘贴一段不摘要。"></textarea>
+      </section>
+      <section class="sheet" aria-label="还原结果">
+        <div class="sheet-head">
+          <div class="sheet-title">原文<span class="en">RESTORED</span></div>
+          <div class="sheet-meta"><span id="r-out-count">—</span><button class="btn ghost sm" type="button" id="btn-copy-r" disabled>复制</button></div>
+        </div>
+        <div class="page output" id="r-out" tabindex="0" aria-live="polite" data-empty="还原结果出现在这里。"></div>
+        <div class="sheet-foot"><span id="r-status">&nbsp;</span></div>
+      </section>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-rules">
+    <div class="block-head">
+      <h2 id="h-rules">规则</h2>
+      <p>目的是反的，规则是严的。</p>
+    </div>
+    <div class="rules">
+      <div class="rule"><div class="no">01</div><h3>不加信息</h3><p>只做等价替换，每一处都来自一张公开的替换表。不写废话、不加套话、不重复原文、不联网、不调用任何模型。</p></div>
+      <div class="rule"><div class="no">02</div><h3>无损可还原</h3><p>生成后立即还原并逐字符比对，包括标点、空格、换行、英文和 emoji。比对不一致就不输出。</p></div>
+      <div class="rule"><div class="no">03</div><h3>不用隐藏标记</h3><p>没有零宽字符、特殊括号或脚注编号。产物就是普通中文；能还原，靠的是替换表本身无歧义。</p></div>
+    </div>
+    <table class="kinds">
+      <thead><tr><th>手段</th><th>例子</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td style="color:var(--k-word)">词 → 释义</td><td class="eg">苹果<em>→</em>蔷薇科植物结出的圆形果实</td><td>本项目原创撰写的释义。释义里的词还能继续展开（最多三层）。</td></tr>
+        <tr><td style="color:var(--k-idiom)">成语 → 解释</td><td class="eg">画蛇添足<em>→</em>做了多余的事反而坏了事</td><td>同上，原创撰写。</td></tr>
+        <tr><td style="color:var(--k-abbr)">简称 → 全称</td><td class="eg">北大<em>→</em>北京大学</td><td>只收指向唯一的简称。</td></tr>
+        <tr><td style="color:var(--k-num)">数字 → 算式</td><td class="eg">3<em>→</em>二加一</td><td>只替换 1~999 的独立整数；年份、小数、百分数、时间、编号一律不动。</td></tr>
+      </tbody>
+    </table>
+    <div class="lookup">
+      <label for="lk">查替换表</label>
+      <input id="lk" type="search" placeholder="输入一个词，如：学校" autocomplete="off">
+    </div>
+    <div class="lookup-out" id="lk-out" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    不摘要 · Yrammus（Summary 倒写）。全部计算在你的浏览器里完成，不上传任何文字。
+    替换表全文见 <a href="src/lexicon.js">src/lexicon.js</a>。MIT 许可证。
+  </footer>
+</main>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="src/lexicon.js"></script>
+<script src="src/yrammus.js"></script>
+<script>
+(function () {
+  'use strict';
+  var Y = window.Yrammus;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var SAMPLES = [
+    '难忘的一天\n\n今天是星期六，天气非常好。早上，妈妈带我和妹妹去公园。公园里的花朵五颜六色，小鸟在大树上唱歌，真是鸟语花香。\n\n我们在草地上玩了2个小时，妹妹高兴得手舞足蹈。中午，我们在餐厅吃饭，我吃了一碗面条。\n\n回家的路上，我想：生活中的快乐其实很简单，只要用心发现，就会觉得幸福。',
+    '我的老师姓王，她有一双明亮的眼睛。每天早上，她总是第一个到教室。上课的时候，她讲得非常认真，同学们都聚精会神地听。有一次我考试失败了，心里很难过，王老师没有批评我，而是鼓励我继续努力。从那以后，我学习更加认真，成绩也慢慢进步了。',
+    '本报讯 记者从市政府获悉，今年前三季度全市经济保持稳定增长，GDP同比增长5.2%。市政府有关负责人表示，下一步将继续加大对中小企业的支持力度，提高公共服务水平。另据调查，超过60%的受访市民对公交和地铁服务表示满意。'
+  ];
+  var sampleIdx = 0;
+
+  var src = $('src'), out = $('out'), target = $('target'), maximize = $('maximize'), tolerance = $('tolerance');
+  var lastText = '';
+
+  // 页眉里的替换表规模
+  (function () {
+    var st = Y.table.stats;
+    var items = [
+      st.words + ' 条词语释义',
+      st.idioms + ' 条成语解释',
+      st.abbreviations + ' 条简称全称',
+      '数字 1–' + st.numbers + ' 的算式',
+      '共 ' + st.forms.toLocaleString('zh-CN') + ' 个展开形式（含 ' + st.derivedForms + ' 个递归展开）'
+    ];
+    items.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; $('facts').appendChild(li); });
+  })();
+
+  function fmtPct(v) { return v.toFixed(2) + '%'; }
+  function countLabel(n) { return n.toLocaleString('zh-CN') + ' 字'; }
+
+  function updateSrcCount() { $('src-count').textContent = countLabel(Y.countChars(src.value)); }
+  function updateRCount() { $('r-in-count').textContent = countLabel(Y.countChars($('r-in').value)); }
+
+  function syncPresets() {
+    var v = String(Number(target.value));
+    Array.prototype.forEach.call(document.querySelectorAll('#presets .chip'), function (c) {
+      c.setAttribute('aria-pressed', (!maximize.checked && c.dataset.v === v) ? 'true' : 'false');
+    });
+    target.disabled = maximize.checked;
+  }
+
+  function options() {
+    return {
+      target: maximize.checked ? null : target.value,
+      maximize: maximize.checked,
+      tolerance: tolerance.value === '' ? null : tolerance.value
+    };
+  }
+
+  function showNotice(msg, kind) {
+    var n = $('notice');
+    n.textContent = msg;
+    n.className = 'notice' + (kind ? ' ' + kind : '');
+    n.hidden = !msg;
+  }
+
+  function setCell(id, v, cls) {
+    var el = $(id);
+    el.textContent = v;
+    el.className = 'v' + (cls ? ' ' + cls : '');
+  }
+
+  function renderStats(r, produced) {
+    setCell('s-in', r.originalChars.toLocaleString('zh-CN'));
+    setCell('s-out', r.outputChars.toLocaleString('zh-CN'));
+    $('s-out-sub').textContent = produced ? '已生成' : '预估，未生成';
+    setCell('s-target', r.mode === 'maximize' ? '最大化' : fmtPct(r.target));
+    $('s-target-sub').textContent = r.mode === 'maximize' ? '能扩多大扩多大' : ('目标 ' + (r.goalChars === null ? '—' : r.goalChars) + ' 字' + (r.tolerance !== null ? ' · 容限 ±' + r.tolerance : ''));
+    setCell('s-ratio', fmtPct(r.ratio), 'accent');
+    $('s-ratio-sub').textContent = r.hit === true ? '正好命中' : r.hit === false ? ('偏差 ' + (r.deviation > 0 ? '+' : '') + r.deviation.toFixed(2) + ' 个百分点') : ('递归 ' + r.depth + ' 层');
+    setCell('s-reps', String(r.replacements));
+    $('s-reps-sub').textContent = '共 ' + r.candidates + ' 个可替换位置';
+    setCell('s-esc', String(r.escapes));
+    setCell('s-info', '0');
+    setCell('s-verify', r.verified ? '通过' : '未通过', r.verified ? 'ok' : 'bad');
+    $('s-verify-sub').textContent = produced ? '还原结果与原文逐字相同' : '已按生成流程完整自检';
+
+    // 比例刻度
+    var lo = 100, hi = Math.max(r.range.maxRatio, r.target || 0, 110) * 1.04;
+    var pos = function (v) { return ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo) * 100) + '%'; };
+    $('scale').hidden = false;
+    $('sc-range').style.left = pos(r.range.minRatio);
+    $('sc-range').style.width = 'calc(' + pos(r.range.maxRatio) + ' - ' + pos(r.range.minRatio) + ')';
+    $('sc-target').style.display = r.target ? '' : 'none';
+    if (r.target) $('sc-target').style.left = pos(r.target);
+    $('sc-actual').style.left = pos(r.ratio);
+    $('sc-range-t').textContent = fmtPct(r.range.minRatio) + ' ~ ' + fmtPct(r.range.maxRatio);
+    $('sc-max').textContent = Math.round(hi) + '%';
+  }
+
+  function clearStats() {
+    ['s-in', 's-out', 's-target', 's-ratio', 's-reps', 's-esc', 's-verify'].forEach(function (id) { setCell(id, '—'); });
+    ['s-out-sub', 's-target-sub', 's-ratio-sub', 's-reps-sub', 's-verify-sub'].forEach(function (id) { $(id).innerHTML = '&nbsp;'; });
+    $('scale').hidden = true;
+  }
+
+  function renderOutput(r) {
+    out.textContent = '';
+    var frag = document.createDocumentFragment();
+    var pos = 0;
+    r.replacementList.forEach(function (rep) {
+      if (rep.start > pos) frag.appendChild(document.createTextNode(r.text.slice(pos, rep.start)));
+      var s = document.createElement('span');
+      s.className = 'rep k-' + rep.kind + (rep.escape ? ' esc' : '');
+      s.tabIndex = 0;
+      s.textContent = rep.form;
+      s.dataset.src = rep.original;
+      s.dataset.kind = Y.KIND_LABEL[rep.kind] || '';
+      var info = Y.sourceOf(rep.form);
+      if (info && info.depth > 0) s.dataset.depth = String(info.depth);
+      s.setAttribute('aria-label', rep.form + '（原词：' + rep.original + '）');
+      frag.appendChild(s);
+      pos = rep.end;
+    });
+    if (pos < r.text.length) frag.appendChild(document.createTextNode(r.text.slice(pos)));
+    out.appendChild(frag);
+    out.scrollTop = 0;
+    $('out-count').textContent = countLabel(r.outputChars);
+    $('btn-copy').disabled = false;
+    $('btn-send').disabled = false;
+  }
+
+  function clearOutput() {
+    out.textContent = '';
+    lastText = '';
+    $('out-count').textContent = '—';
+    $('btn-copy').disabled = true;
+    $('btn-send').disabled = true;
+  }
+
+  function handleError(e) {
+    if (e && e.name === 'YrammusError') {
+      if (e.code === 'TOLERANCE' && e.detail && e.detail.report) {
+        renderStats(e.detail.report, false);
+        setCell('s-verify', '未生成', 'bad');
+        $('s-verify-sub').textContent = '超出误差容限';
+      } else {
+        clearStats();
+      }
+      var prefix = { COLLISION: '无法保证无损，已拒绝生成。', TOLERANCE: '超出误差容限，已拒绝生成。', ARG: '参数有误。', UNVERIFIABLE: '自检没有通过，已拒绝生成。' }[e.code] || '';
+      showNotice(prefix + e.message);
+      return;
+    }
+    clearStats();
+    showNotice('运行错误：' + (e && e.message ? e.message : String(e)));
+    if (window.console) console.error(e);
+  }
+
+  function doPlan() {
+    showNotice('');
+    try {
+      var r = Y.plan(src.value, options());
+      clearOutput();
+      renderStats(r, false);
+      showNotice('预估完成：产物将是 ' + r.outputChars + ' 字，比例 ' + fmtPct(r.ratio) + '。当前替换表下，这段原文可以扩到 ' + fmtPct(r.range.minRatio) + ' ~ ' + fmtPct(r.range.maxRatio) + '。尚未生成文本。', 'info');
+    } catch (e) { clearOutput(); handleError(e); }
+  }
+
+  function doCreate() {
+    showNotice('');
+    try {
+      var r = Y.expand(src.value, options());
+      // 页面层再独立还原一次核对
+      if (Y.restore(r.text).text !== src.value) throw new Error('还原校验未通过，拒绝输出。');
+      lastText = r.text;
+      renderOutput(r);
+      renderStats(r, true);
+      if (r.escapes > 0) showNotice('原文里有 ' + r.escapes + ' 处本身就和替换表里的展开形式一样。为防止还原时被误读，已强制替换其中的一个词把它们“打断”（虚线标出）。', 'info');
+      else if (r.hit === false && r.mode === 'target') showNotice('替换是离散的，' + fmtPct(r.target) + ' 没法正好凑出来；已取最接近的 ' + fmtPct(r.ratio) + '。可达范围 ' + fmtPct(r.range.minRatio) + ' ~ ' + fmtPct(r.range.maxRatio) + '。', 'info');
+    } catch (e) { clearOutput(); handleError(e); }
+  }
+
+  function doRestore() {
+    var text = $('r-in').value;
+    var r = Y.restore(text);
+    var box = $('r-out');
+    box.textContent = r.text;
+    $('r-out-count').textContent = countLabel(r.outputChars);
+    $('btn-copy-r').disabled = false;
+    var msg = '换回 ' + r.restored + ' 处。';
+    if (lastText && text === lastText) msg += r.text === src.value ? '与上方原文逐字相同 ✓' : '与上方原文不同 ✗';
+    $('r-status').textContent = msg;
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('on'); }, 1400);
+  }
+
+  function copy(text) {
+    var done = function () { toast('已复制 ' + Y.countChars(text) + ' 字'); };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请手动选择文本'); }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  // 悬停提示
+  var tip = $('tip');
+  function showTip(el) {
+    if (!el || !el.classList || !el.classList.contains('rep')) return;
+    tip.textContent = '';
+    var b = document.createElement('b'); b.textContent = el.dataset.src;
+    var k = document.createElement('span'); k.className = 'k';
+    k.textContent = el.dataset.kind + (el.dataset.depth ? ' · 递归 ' + el.dataset.depth + ' 层' : '') + (el.classList.contains('esc') ? ' · 打断' : '');
+    tip.appendChild(document.createTextNode('原词 '));
+    tip.appendChild(b);
+    tip.appendChild(k);
+    var rect = el.getClientRects()[0] || el.getBoundingClientRect();
+    tip.classList.add('on');
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var x = Math.min(Math.max(8, rect.left), window.innerWidth - tw - 8);
+    var y = rect.top - th - 8;
+    if (y < 8) y = rect.bottom + 8;
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+  function hideTip() { tip.classList.remove('on'); }
+  out.addEventListener('mouseover', function (e) { showTip(e.target); });
+  out.addEventListener('mouseout', function (e) { if (e.target.classList && e.target.classList.contains('rep')) hideTip(); });
+  out.addEventListener('focusin', function (e) { showTip(e.target); });
+  out.addEventListener('focusout', hideTip);
+  out.addEventListener('scroll', hideTip);
+  window.addEventListener('scroll', hideTip, { passive: true });
+
+  // 查表
+  $('lk').addEventListener('input', function () {
+    var w = this.value.trim();
+    var box = $('lk-out');
+    box.textContent = '';
+    if (!w) return;
+    var r = Y.lookup(w);
+    if (!r) {
+      var hit = Y.sourceOf(w);
+      box.textContent = hit ? '「' + w + '」是「' + hit.source + '」的展开形式（' + Y.KIND_LABEL[hit.kind] + (hit.depth ? '，递归 ' + hit.depth + ' 层' : '') + '）。' : '替换表里没有「' + w + '」。';
+      return;
+    }
+    var head = document.createElement('div');
+    head.textContent = '「' + w + '」（' + Y.KIND_LABEL[r.kind] + '）共有 ' + r.forms.length + ' 个展开形式：';
+    var ol = document.createElement('ol');
+    r.forms.slice(0, 12).forEach(function (f) {
+      var li = document.createElement('li');
+      li.appendChild(document.createTextNode(f.form));
+      var s = document.createElement('span');
+      s.textContent = '+' + f.delta + ' 字' + (f.depth ? ' · 递归 ' + f.depth + ' 层' : '');
+      li.appendChild(s);
+      ol.appendChild(li);
+    });
+    box.appendChild(head);
+    box.appendChild(ol);
+  });
+
+  // 事件
+  $('btn-plan').addEventListener('click', doPlan);
+  $('btn-create').addEventListener('click', doCreate);
+  $('btn-restore').addEventListener('click', doRestore);
+  $('btn-copy').addEventListener('click', function () { if (lastText) copy(lastText); });
+  $('btn-copy-r').addEventListener('click', function () { copy($('r-out').textContent); });
+  $('btn-send').addEventListener('click', function () {
+    $('r-in').value = lastText;
+    updateRCount();
+    doRestore();
+    $('h-restore').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('btn-sample').addEventListener('click', function () {
+    sampleIdx = (sampleIdx + 1) % SAMPLES.length;
+    src.value = SAMPLES[sampleIdx];
+    updateSrcCount();
+    clearOutput(); clearStats(); showNotice('');
+  });
+  $('btn-clear').addEventListener('click', function () {
+    src.value = ''; updateSrcCount(); clearOutput(); clearStats(); showNotice(''); src.focus();
+  });
+  src.addEventListener('input', updateSrcCount);
+  $('r-in').addEventListener('input', updateRCount);
+  target.addEventListener('input', syncPresets);
+  maximize.addEventListener('change', syncPresets);
+  Array.prototype.forEach.call(document.querySelectorAll('#presets .chip'), function (c) {
+    c.addEventListener('click', function () { maximize.checked = false; target.value = c.dataset.v; syncPresets(); });
+  });
+  src.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); doCreate(); } });
+
+  src.value = SAMPLES[0];
+  updateSrcCount();
+  updateRCount();
+  syncPresets();
+})();
+</script>
+</body>
+</html>
