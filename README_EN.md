@@ -4,6 +4,8 @@
 
 **Expands a Chinese text to a chosen length ratio without adding any information, and restores it character for character.**
 
+**Try it online: <https://eas00000n.github.io/Yrammus/>**
+
 Yrammus is "Summary" spelled backwards. A summary makes a text shorter and drops details. Yrammus makes it longer, and drops nothing and adds nothing.
 
 ## What it does
